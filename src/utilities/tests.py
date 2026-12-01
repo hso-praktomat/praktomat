@@ -476,6 +476,24 @@ class TestExecutionOptions(SimpleTestCase):
             execute_arglist(["program"], "/work")
         cleanup.assert_called_once_with([])
 
+    @override_settings(USESAFEDOCKER=True)
+    @patch("utilities.safeexec.safe_docker_cleanup", side_effect=subprocess.CalledProcessError(1, ["docker", "cp"]))
+    @patch("utilities.safeexec.safe_docker", return_value=(["docker-command"], "container", []))
+    @patch("utilities.safeexec.subprocess.Popen")
+    def test_docker_cleanup_failure_is_logged_and_does_not_mask_outcome(
+        self, popen: Mock, docker: Mock, cleanup: Mock
+    ) -> None:
+        popen.return_value.communicate.return_value = (b"output", None)
+        popen.return_value.returncode = 0
+        with self.assertLogs("utilities.safeexec", "WARNING"):
+            result = execute_arglist(["program"], "/work")
+        self.assertEqual((result.output, result.exitcode), ("output", 0))
+        popen.return_value.communicate.side_effect = OSError("communication failed")
+        with self.assertLogs("utilities.safeexec", "WARNING"):
+            with self.assertRaisesRegex(OSError, "communication failed"):
+                execute_arglist(["program"], "/work")
+        self.assertEqual(cleanup.call_count, 2)
+
     @override_settings(USEPRAKTOMATTESTER=True, USESAFEDOCKER=True)
     @patch("utilities.safeexec.safe_docker")
     @patch("utilities.safeexec.subprocess.Popen")

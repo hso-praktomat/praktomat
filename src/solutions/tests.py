@@ -1,6 +1,7 @@
 import difflib
 import io
 import json
+import struct
 import zipfile
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -475,6 +476,25 @@ class TestSolutionFileValidation(TestCase):
                 form = SolutionFileForm()
                 form.cleaned_data = {"solution": solution, "file": upload}
                 with self.assertRaisesRegex(ValidationError, error):
+                    form.clean_file()
+                self.assertEqual(upload.tell(), 0)
+
+    def test_corrupt_compressed_member_is_rejected_as_unreadable(self) -> None:
+        solution = Solution.objects.get(task_id=1)
+        # Corrupt deflate data raises zlib.error, corrupt bzip2 data raises OSError.
+        for method in (zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2):
+            with self.subTest(method=method):
+                buffer = io.BytesIO()
+                with zipfile.ZipFile(buffer, "w", compression=method) as archive:
+                    archive.writestr("member.txt", b"hello world " * 200)
+                data = bytearray(buffer.getvalue())
+                name_length, extra_length = struct.unpack_from("<HH", data, 26)
+                start = 30 + name_length + extra_length  # first byte of the compressed member
+                data[start : start + 4] = b"\xff\xff\xff\xff"
+                upload = ContentFile(bytes(data), name="upload.zip")
+                form = SolutionFileForm()
+                form.cleaned_data = {"solution": solution, "file": upload}
+                with self.assertRaisesRegex(ValidationError, "could not be read"):
                     form.clean_file()
                 self.assertEqual(upload.tell(), 0)
 

@@ -1,3 +1,4 @@
+import logging
 import os
 import string
 import subprocess
@@ -11,6 +12,8 @@ from typing import NamedTuple, TypedDict
 
 import psutil
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 
 # found at http://stackoverflow.com/questions/1230669/subprocess-deleting-child-processes-in-windows
@@ -156,7 +159,11 @@ def execute_arglist(
         return ExecutionResult(output.decode("utf-8", errors="replace"), error, process.returncode, timed_out, oom_ed)
     finally:
         if container_name is not None:
-            safe_docker_cleanup(volumes)
+            try:
+                safe_docker_cleanup(volumes)
+            except (subprocess.CalledProcessError, OSError) as error:
+                # Keep the execution outcome (or the exception that is currently propagating).
+                logger.warning("Docker cleanup after execution failed: %r", error)
 
 
 def _requires_task_id(template: string.Template) -> bool:

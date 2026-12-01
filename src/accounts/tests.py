@@ -226,6 +226,15 @@ class TestShibbolethHTTPContracts(TestCase):
         self.assertEqual(int(self.client.session["_auth_user_id"]), User.objects.get(username="user").pk)
         self.assertFalse(User.objects.filter(username="renamed-external-user").exists())
 
+    def test_shared_number_returns_forbidden_without_login_or_new_user(self) -> None:
+        User.objects.create_user("same-number", "same-number@example.com", "demo", mat_number=11111)
+        response = self.client.get(
+            reverse("shib_login"), HTTP_SHIB_USERNAME="ambiguous-external-user", HTTP_SHIB_MAT_NUMBER="11111"
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertFalse(User.objects.filter(username="ambiguous-external-user").exists())
+
     def test_database_failure_is_not_treated_as_a_missing_user(self) -> None:
         from django.db import DatabaseError
 
@@ -379,18 +388,20 @@ class TestLDAPBoundary(TestCase):
                 connection.unbind.assert_called_once()
 
     @patch("accounts.ldap_auth.ldap.initialize")
-    def test_only_invalid_credentials_become_authentication_failure(self, initialize: Mock) -> None:
+    def test_bind_errors_refuse_login(self, initialize: Mock) -> None:
         connection = initialize.return_value
-        connection.search_st.return_value = [("uid=user", {})]
+        connection.search_st.return_value = [("uid=ldap-only", {})]
         connection.simple_bind_s.side_effect = ldap.INVALID_CREDENTIALS()
-        result = fetch_ldapuser_dict("user", "wrong")
+        with self.assertNoLogs("accounts.ldap_auth", "WARNING"):
+            result = fetch_ldapuser_dict("ldap-only", "wrong")
         assert result is not None
         self.assertFalse(result["password_ok"])
         connection.reset_mock()
         connection.simple_bind_s.side_effect = ldap.SERVER_DOWN()
-        with self.assertRaises(ldap.SERVER_DOWN):
-            fetch_ldapuser_dict("user", "password")
+        with self.assertLogs("accounts.ldap_auth", "WARNING"):
+            self.assertIsNone(LDAPBackend().authenticate(None, username="ldap-only", password="password"))
         connection.unbind.assert_called_once()
+        self.assertFalse(User.objects.filter(username="ldap-only").exists())
 
     @patch("accounts.ldap_auth.ldap.initialize")
     def test_search_and_decode_errors_still_close_connection(self, initialize: Mock) -> None:

@@ -406,7 +406,12 @@ def check_solution(
             solution.save()
     finally:
         if not (debug_keep_tmp and settings.DEBUG):
-            shutil.rmtree(env.tmpdir())
+            try:
+                shutil.rmtree(env.tmpdir())
+            except OSError as error:
+                # The checks already ran; a leftover sandbox (e.g. tester-owned files) must not fail them
+                # or replace the exception that is currently propagating.
+                logger.warning("Could not remove checker sandbox %s: %r", env.tmpdir(), error)
 
 
 # Assumes to be called from within a @transaction.autocommit Context!!!!

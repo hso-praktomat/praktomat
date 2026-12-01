@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable, Iterable
 from importlib import import_module
 from typing import TypedDict, TypeVar, cast
@@ -11,6 +12,8 @@ from ldap.filter import escape_filter_chars
 
 from accounts.models import User
 from configuration import get_settings
+
+logger = logging.getLogger(__name__)
 
 
 class LDAPUser(TypedDict):
@@ -150,6 +153,9 @@ def fetch_ldapuser_dict(uid: str, password: str | None = "") -> LDAPUser | None:
                 user["password_ok"] = True
             except ldap.INVALID_CREDENTIALS:
                 pass
+            except ldap.LDAPError as error:
+                # Any other bind failure (server down, locked account, ...) refuses the login.
+                logger.warning("LDAP bind for %s failed, refusing login: %r", uid, error)
         return user
     finally:
         connection.unbind()

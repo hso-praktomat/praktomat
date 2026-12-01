@@ -333,6 +333,23 @@ class TestCheckerContracts(TestCase):
         run.assert_called_once()
 
     @override_settings(DEBUG=False)
+    @patch("checker.basemodels.run_checks")
+    @patch("checker.basemodels.shutil")  # Only the checker's shutil: TemporaryDirectory must still clean up.
+    def test_sandbox_removal_failure_is_logged_and_does_not_mask_results(self, shutil_: Mock, run: Mock) -> None:
+        shutil_.rmtree.side_effect = PermissionError("file owned by tester")
+        with tempfile.TemporaryDirectory() as root:
+            with override_settings(SANDBOX_DIR=root):
+                with self.assertLogs("checker.basemodels", "WARNING"):
+                    check_solution(self.solution, run_all=True, debug_keep_tmp=False)
+                self.solution.refresh_from_db()
+                self.assertTrue(self.solution.all_checker_finished)
+                run.side_effect = RuntimeError("checker failed")
+                with self.assertLogs("checker.basemodels", "WARNING"):
+                    with self.assertRaisesRegex(RuntimeError, "checker failed"):
+                        check_solution(self.solution, debug_keep_tmp=False)
+        self.assertEqual(shutil_.rmtree.call_count, 2)
+
+    @override_settings(DEBUG=False)
     @patch.object(Solution, "copySolutionFiles", side_effect=RuntimeError("copy failed"))
     def test_source_copy_failure_cleans_sandbox(self, copy: Mock) -> None:
         with tempfile.TemporaryDirectory() as root:

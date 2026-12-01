@@ -85,7 +85,9 @@ class SolutionFileForm(ModelForm[SolutionFile] if _typing.TYPE_CHECKING else Mod
                         #    raise forms.ValidationError(gettext_lazy("The file '%(file)s' is bigger than %(size)KiB which is not suported." %{'file':fileinfo.filename, 'size':max_file_size_kib}))
                 except forms.ValidationError:
                     raise
-                except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as error:
+                # Malformed archives make zipfile and its decompressors raise many unrelated exception types
+                # (zlib.error, OSError, lzma.LZMAError, EOFError, ...); all of them mean the upload is unreadable.
+                except Exception as error:
                     raise forms.ValidationError(gettext_lazy("The zip file could not be read.")) from error
                 finally:
                     data.seek(0)

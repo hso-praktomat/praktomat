@@ -93,6 +93,9 @@ def shib_login(request: _HttpRequest) -> _HttpResponseBase:
                 user = User.objects.get(mat_number=number)
             else:
                 raise User.DoesNotExist
+        except User.MultipleObjectsReturned:
+            # Several accounts share this matriculation number, so none of them can be chosen safely.
+            return render_forbidden(request, "registration/shib_error.html", context)
         except User.DoesNotExist:
             if get_settings().new_users_via_sso:
                 if get_settings().deny_registration_from < datetime.datetime.now():
