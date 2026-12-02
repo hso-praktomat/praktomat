@@ -65,7 +65,13 @@ class LDAPBackend:
             localuser = None
         if localuser and localuser.password != "LDAP_AUTH":
             return None
-        ldap_user = fetch_ldapuser_dict(uid=username, password=password)
+        try:
+            ldap_user = fetch_ldapuser_dict(uid=username, password=password)
+        except ldap.LDAPError as error:
+            # The directory cannot be queried, so the login is refused. Only the login handles this here:
+            # the LDAP user import must not report an unreachable server as unknown UIDs.
+            logger.warning("LDAP lookup for %s failed, refusing login: %r", username, error)
+            return None
         if ldap_user is None or not ldap_user["password_ok"]:
             return None
         if localuser:

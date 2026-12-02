@@ -404,6 +404,16 @@ class TestLDAPBoundary(TestCase):
         self.assertFalse(User.objects.filter(username="ldap-only").exists())
 
     @patch("accounts.ldap_auth.ldap.initialize")
+    def test_search_errors_refuse_login(self, initialize: Mock) -> None:
+        connection = initialize.return_value
+        connection.search_st.side_effect = ldap.SERVER_DOWN()
+        with self.assertLogs("accounts.ldap_auth", "WARNING"):
+            self.assertIsNone(LDAPBackend().authenticate(None, username="ldap-only", password="password"))
+        connection.simple_bind_s.assert_not_called()
+        connection.unbind.assert_called_once()
+        self.assertFalse(User.objects.filter(username="ldap-only").exists())
+
+    @patch("accounts.ldap_auth.ldap.initialize")
     def test_search_and_decode_errors_still_close_connection(self, initialize: Mock) -> None:
         connection = initialize.return_value
         connection.search_st.side_effect = ldap.SERVER_DOWN()
