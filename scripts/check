@@ -39,6 +39,15 @@ export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 "$PYTHON" src/manage-test.py makemigrations --check --dry-run
 "$PYTHON" src/manage-test.py validate_templates
 
+# Existing migrations must not be edited, deleted or renamed; compare with the branch point.
+changed_migrations="$(git diff --merge-base "${COMPARE_BRANCH:-origin/master}" \
+    --diff-filter=DMR --name-only -- 'src/*/migrations/*.py')"
+if [ -n "$changed_migrations" ]; then
+    echo "Existing migrations must not be changed:" >&2
+    echo "$changed_migrations" >&2
+    exit 1
+fi
+
 if [ "$full" -eq 1 ]; then
     "$PYTHON" -m coverage run \
         --branch \

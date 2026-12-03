@@ -1,9 +1,6 @@
-from django.apps.registry import Apps
-from django.db.backends.base.schema import BaseDatabaseSchemaEditor
-from django.db import migrations
+from django.db import migrations, models
 
-
-def initial_configuration(apps: Apps, schema_editor: BaseDatabaseSchemaEditor) -> None:
+def initial_configuration(apps, schema_editor):
     Settings = apps.get_model("configuration", "Settings")
     conf = Settings.objects.get_or_create()[0]
     conf.save()

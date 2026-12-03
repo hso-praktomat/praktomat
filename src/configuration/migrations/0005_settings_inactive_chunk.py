@@ -1,9 +1,6 @@
-from django.apps.registry import Apps
-from django.db.backends.base.schema import BaseDatabaseSchemaEditor
-from django.db import migrations
+from django.db import migrations, models
 
-
-def settings_inactive_chunk(apps: Apps, schema_editor: BaseDatabaseSchemaEditor) -> None:
+def settings_inactive_chunk(apps, schema_editor):
     Chunk = apps.get_model("configuration", "Chunk")
     Chunk.objects.get_or_create(key="inactive user")[0].save()
 

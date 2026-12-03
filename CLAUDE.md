@@ -86,7 +86,7 @@ guard for new external-tool tests.
 |---|---|
 | Tests | `scripts/check --full` passes on Python 3.10–3.14. |
 | Coverage | At least 80% total coverage with branch measurement, and 80% diff coverage. |
-| Django | System checks, migration drift, and template validation pass. |
+| Django | System checks, migration drift, and template validation pass; existing migrations are unchanged. |
 | Lint and formatting | Ruff checks pass; migrations are excluded from formatting. |
 | Types | Strict Pyright passes with `--warnings`, targeting Python 3.10. |
 | Dependencies | CI runs `pip-audit` as report-only; findings or audit failures do not block CI. |
