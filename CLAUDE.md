@@ -66,17 +66,17 @@ source .venv/bin/activate
 ```
 
 Run commands from the repository root. `scripts/check` uses `.venv/bin/python` if available,
-otherwise `python3`; set `PYTHON` to override it. It defaults `LANGUAGE` to `en_US:en` and `CI`
-to `true`, and adds `src/` to `PYTHONPATH`. The `--full` diff-coverage comparison defaults to
+otherwise `python3`; set `PYTHON` to override it. It defaults `LANGUAGE` to `en_US:en` and adds
+`src/` to `PYTHONPATH`. The `--full` diff-coverage comparison defaults to
 `origin/master`; use `COMPARE_BRANCH` to override it. CI compares with the PR target branch.
 
 Test settings use `../test-data/` relative to the repository root; the directory must be writable.
 `utilities.TestSuite.TestSuiteRunner` initializes shared users, a task, a solution, and an
 attestation once per run; tests rely on transaction rollback and this shared data. CI installs
-the legacy toolchains and runs the same test selection as the script. Existing guards skip the
-safe-Docker memory-limit test when disabled and two C upload tests when `CI` is set. Do not remove,
-weaken, or skip tests merely to make a run pass; add CI dependencies or an appropriate explicit
-guard for new external-tool tests.
+the legacy toolchains and runs the same test selection as the script. An existing guard skips the
+safe-Docker memory-limit test when safe Docker is disabled. Do not remove, weaken, or skip tests
+merely to make a run pass; add CI dependencies or an appropriate explicit guard for new
+external-tool tests.
 
 ## Quality requirements
 
