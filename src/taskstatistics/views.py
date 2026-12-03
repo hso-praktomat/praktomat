@@ -2,6 +2,7 @@ import base64
 import collections
 import csv
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 from io import BytesIO
 from typing import Literal, Protocol, TypedDict, cast
 
@@ -191,6 +192,9 @@ def prepare_statistic_data() -> tuple[list[StatisticRow], QuerySet[Task, Task]]:
                 ordered[key] = 0
             elif isinstance(value, (str, int, float)):
                 ordered[key] = value
+            elif isinstance(value, Decimal):
+                # PostgreSQL's avg() returns numeric; SQLite returns a float.
+                ordered[key] = float(value)
             else:
                 raise TypeError(f"Unexpected statistic value for {key}: {type(value).__name__}")
         rows.append(ordered)

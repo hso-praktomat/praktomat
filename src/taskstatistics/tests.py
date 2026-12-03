@@ -2,6 +2,7 @@ import base64
 import csv
 import io
 from collections import OrderedDict
+from decimal import Decimal
 from unittest.mock import Mock, patch
 
 from django.contrib.messages.middleware import MessageMiddleware
@@ -117,6 +118,16 @@ class TestStatisticsBoundary(SimpleTestCase):
         self.assertEqual(list(data[0]), [field.attname for field in TasksStatistic._meta.fields])
         self.assertEqual(query.call_count, 1)
         tasks.assert_called_once()
+
+    @patch("taskstatistics.views.getQuerySet")
+    def test_database_decimals_become_floats(self, query: Mock) -> None:
+        # PostgreSQL's avg() returns numeric, which psycopg2 delivers as Decimal.
+        query.return_value = [dict(self.row(), avg_upl_until_final_pass=Decimal("2.5"))]
+        with patch("taskstatistics.views.Task.objects.filter"):
+            data, _ = prepare_statistic_data()
+        value = data[0]["avg_upl_until_final_pass"]
+        self.assertIsInstance(value, float)
+        self.assertEqual(value, 2.5)
 
 
 class TasksStatisticTest(TestCase):
