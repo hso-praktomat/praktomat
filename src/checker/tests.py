@@ -44,7 +44,10 @@ from solutions.models import Solution, SolutionFile
 from tasks.models import Task
 from utilities.file_operations import InvalidZipFile, copy_file
 from utilities.safeexec import ExecutionResult
-from utilities.TestSuite import TestCase
+from utilities.TestSuite import TestCase, skip_unless_installed
+
+requires_r = skip_unless_installed(shutil.which("Rscript") is not None, "R (Rscript)")
+requires_dejagnu = skip_unless_installed(shutil.which(settings.DEJAGNU_RUNTEST) is not None, "DejaGnu (runtest)")
 
 
 class TestCheckerContracts(TestCase):
@@ -577,6 +580,7 @@ class TestChecker(TestCase):
         for checkerresult in self.solution.checkerresult_set.all():
             self.assertTrue(checkerresult.passed, checkerresult.log)
 
+    @requires_dejagnu
     def test_dejagnu_checker(self) -> None:
         src = join(
             dirname(dirname(dirname(__file__))), "examples", "Tasks", "GGT", "solutions", "javagently", "Stream.java"
@@ -622,6 +626,7 @@ class TestChecker(TestCase):
         for checkerresult in self.solution.checkerresult_set.all():
             self.assertTrue(checkerresult.passed, checkerresult.log)
 
+    @requires_r
     def test_r_checker(self) -> None:
         import mimetypes
 
@@ -669,6 +674,7 @@ class TestChecker(TestCase):
         finally:
             solution_file.delete()
 
+    @requires_r
     def test_r_checker_2(self) -> None:
         import mimetypes
 

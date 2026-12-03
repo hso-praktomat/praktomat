@@ -71,12 +71,14 @@ otherwise `python3`; set `PYTHON` to override it. It defaults `LANGUAGE` to `en_
 `origin/master`; use `COMPARE_BRANCH` to override it. CI compares with the PR target branch.
 
 Test settings use `../test-data/` relative to the repository root; the directory must be writable.
+The mod_wsgi tests need the virtualenv at `../env`, as in production; a symlink to `.venv` works.
 `utilities.TestSuite.TestSuiteRunner` initializes shared users, a task, a solution, and an
 attestation once per run; tests rely on transaction rollback and this shared data. CI installs
-the legacy toolchains and runs the same test selection as the script. An existing guard skips the
-safe-Docker memory-limit test when safe Docker is disabled. Do not remove, weaken, or skip tests
-merely to make a run pass; add CI dependencies or an appropriate explicit guard for new
-external-tool tests.
+the legacy toolchains and runs the same test selection as the script. Guards skip the
+safe-Docker memory-limit test when safe Docker is disabled, and the R, DejaGnu and CppUnit tests
+when the tool is missing (`skip_unless_installed`); CI sets `PRAKTOMAT_REQUIRE_TOOLCHAINS` so
+those fail there instead. Do not remove, weaken, or skip tests merely to make a run pass; add CI
+dependencies or an appropriate explicit guard for new external-tool tests.
 
 ## Quality requirements
 

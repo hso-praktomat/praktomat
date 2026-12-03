@@ -23,7 +23,7 @@ from utilities.file_operations import (
     unpack_zipfile_to,
 )
 from utilities.safeexec import ExecutionResult, execute_arglist, safe_docker, safe_docker_cleanup
-from utilities.TestSuite import TestCase
+from utilities.TestSuite import TestCase, skip_unless_installed
 from utilities.views import forbidden, sendfile
 
 
@@ -673,3 +673,25 @@ class TestDockerOptions(SimpleTestCase):
         self.assertEqual(run.call_count, 2)
         self.assertEqual(run.call_args_list[0].args[0], ["sudo", "docker", "container", "rm", "helper"])
         self.assertEqual(run.call_args_list[1].args[0], ["sudo", "docker", "volume", "rm", "volume"])
+
+
+class TestSkipUnlessInstalled(SimpleTestCase):
+    @staticmethod
+    def example() -> None:
+        pass
+
+    def test_installed_tool_keeps_test(self) -> None:
+        with patch.dict(os.environ):
+            os.environ.pop("PRAKTOMAT_REQUIRE_TOOLCHAINS", None)
+            self.assertIs(skip_unless_installed(True, "tool")(self.example), self.example)
+
+    def test_missing_tool_skips_test(self) -> None:
+        with patch.dict(os.environ):
+            os.environ.pop("PRAKTOMAT_REQUIRE_TOOLCHAINS", None)
+            decorated = skip_unless_installed(False, "tool")(self.example)
+        self.assertTrue(getattr(decorated, "__unittest_skip__", False))
+        self.assertEqual(getattr(decorated, "__unittest_skip_why__", None), "tool is not installed")
+
+    def test_required_toolchains_keep_test_although_tool_is_missing(self) -> None:
+        with patch.dict(os.environ, {"PRAKTOMAT_REQUIRE_TOOLCHAINS": "1"}):
+            self.assertIs(skip_unless_installed(False, "tool")(self.example), self.example)

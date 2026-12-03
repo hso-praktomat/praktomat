@@ -9,6 +9,8 @@ jobs:
     env:
       LANGUAGE: en_US:en
       COMPARE_BRANCH: origin/${{ github.base_ref || 'master' }}
+      # The toolchains are installed below; a missing tool must fail its tests, not skip them.
+      PRAKTOMAT_REQUIRE_TOOLCHAINS: "1"
     strategy:
       fail-fast: false
       matrix:
