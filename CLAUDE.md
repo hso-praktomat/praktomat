@@ -73,11 +73,13 @@ otherwise `python3`; set `PYTHON` to override it. It defaults `LANGUAGE` to `en_
 Test settings use `../test-data/` relative to the repository root; the directory must be writable.
 They use SQLite unless `PRAKTOMAT_TEST_POSTGRES=host:port` selects PostgreSQL, as in production
 (user and password `postgres`); one CI job runs the checks against PostgreSQL 18.
+`PRAKTOMAT_TEST_SANDBOX=docker` runs external programs in the safe-Docker sandbox (image
+`debian:13-slim`); the CI job `sandbox` runs the ScriptChecker tests (`-k test_script`) that way.
 The mod_wsgi tests need the virtualenv at `../env`, as in production; a symlink to `.venv` works.
 `utilities.TestSuite.TestSuiteRunner` initializes shared users, a task, a solution, and an
 attestation once per run; tests rely on transaction rollback and this shared data. CI installs
 the legacy toolchains and runs the same test selection as the script. Guards skip the
-safe-Docker memory-limit test when safe Docker is disabled, and the R, DejaGnu and CppUnit tests
+safe-Docker memory-limit test outside the sandbox job, and the R, DejaGnu and CppUnit tests
 when the tool is missing (`skip_unless_installed`); CI sets `PRAKTOMAT_REQUIRE_TOOLCHAINS` so
 those fail there instead. Do not remove, weaken, or skip tests merely to make a run pass; add CI
 dependencies or an appropriate explicit guard for new external-tool tests.

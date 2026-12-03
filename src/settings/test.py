@@ -53,6 +53,11 @@ def _databases() -> dict[str, dict[str, str]]:
 
 DATABASES = _databases()
 
+# PRAKTOMAT_TEST_SANDBOX=docker runs external programs in the safe-Docker sandbox, as in production.
+# The ScriptChecker test scripts need only bash, perl and coreutils, which this image has.
+USESAFEDOCKER = os.environ.get("PRAKTOMAT_TEST_SANDBOX") == "docker"
+DOCKER_IMAGE_NAME = "debian:13-slim"
+
 DEBUG = False
 
 PRIVATE_KEY = join(dirname(dirname(dirname(__file__))), "examples", "certificates", "privkey.pem")

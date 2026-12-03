@@ -87,3 +87,29 @@ jobs:
         echo "PRAKTOMAT_TEST_POSTGRES=localhost:5432" >> "$GITHUB_ENV"
     - name: Run unified checks
       run: ./scripts/check --full
+
+  sandbox:
+    # Production runs student code in the safe-Docker sandbox (USESAFEDOCKER); run the ScriptChecker
+    # tests in a real one. GitHub's runners have Docker and the passwordless sudo that safeexec needs.
+    name: Sandbox tests (safe Docker)
+    runs-on: ubuntu-latest
+    env:
+      LANGUAGE: en_US:en
+      PRAKTOMAT_TEST_SANDBOX: docker
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.14"
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y swig libsasl2-dev libssl-dev libpq-dev apache2-dev
+        pip install -r requirements.txt
+    - name: Create upload root directory and pull the sandbox image
+      run: |
+        mkdir ../test-data
+        # Pull ahead, so the first sandboxed test does not spend its time limit downloading.
+        docker pull debian:13-slim
+    - name: Run the ScriptChecker tests in the sandbox
+      run: python src/manage-test.py test checker.tests -k test_script --noinput -v 2

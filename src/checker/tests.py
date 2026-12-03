@@ -564,15 +564,16 @@ class TestChecker(TestCase):
         dest = join(settings.UPLOAD_ROOT, "directdeposit", "allocate.pl")
         # circumvent SuspiciousOperation exception
         copy_file(src, dest)
-        with self.settings(TEST_MAXMEM=1):
+        # Docker rejects memory limits below 6 MB; allocate.pl allocates 100 MB.
+        with self.settings(TEST_MAXMEM=20):
             ScriptChecker.ScriptChecker.objects.create(task=self.task, order=0, shell_script=dest)
             self.solution.check_solution()
             for checkerresult in self.solution.checkerresult_set.all():
                 self.assertIn("Begin", checkerresult.log, "Test did not even start?")
-                self.assertNotIn("End", checkerresult.log, "Test did finish (no timeout?)")
-                self.assertIn("Timeout occurred!", checkerresult.log, "Test result does not mention timeout")
-                # (string 'Timeout occurred!' defined in checker/basemodels.py : CheckerResult.set_log)
-                self.assertFalse(checkerresult.passed, "Test succeed (no timeout?)")
+                self.assertNotIn("End", checkerresult.log, "Test did finish (no memory limit?)")
+                # (message defined in checker/basemodels.py : CheckerResult.set_log)
+                self.assertIn("Memory limit exceeded", checkerresult.log, "Test result does not mention memory limit")
+                self.assertFalse(checkerresult.passed, "Test succeed (no memory limit?)")
 
     def test_text_checker(self) -> None:
         TextChecker.TextChecker.objects.create(task=self.task, order=0, text="System.out")
