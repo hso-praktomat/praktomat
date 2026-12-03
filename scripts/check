@@ -32,8 +32,8 @@ export LANGUAGE="${LANGUAGE:-en_US:en}"
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 
 "$PYTHON" -m pyright --project . --warnings
-"$PYTHON" -m ruff check src
-"$PYTHON" -m ruff format --check src
+"$PYTHON" -m ruff check src documentation/ExampleChecker.py
+"$PYTHON" -m ruff format --check src documentation/ExampleChecker.py
 "$PYTHON" src/manage-test.py check
 "$PYTHON" src/manage-test.py makemigrations --check --dry-run
 "$PYTHON" src/manage-test.py validate_templates
