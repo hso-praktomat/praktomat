@@ -4,7 +4,7 @@ on: [push, pull_request]
 
 jobs:
   check:
-    name: Run tests (Python ${{ matrix.python-version }})
+    name: Run tests (Python ${{ matrix.python-version }}, ${{ matrix.database }})
     runs-on: ubuntu-latest
     env:
       LANGUAGE: en_US:en
@@ -15,6 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        database: [sqlite]
+        include:
+          # Production uses PostgreSQL; one job runs the same checks against it.
+          - python-version: "3.14"
+            database: postgresql
     defaults:
       run:
         shell: bash -l {0}
@@ -72,5 +77,13 @@ jobs:
         ln -s $CONDA/envs/test-environment ../env
         ln -s $CONDA/envs/test-environment .venv
         ls -la --time-style=long-iso ..
+    - name: Start PostgreSQL
+      if: matrix.database == 'postgresql'
+      timeout-minutes: 2
+      run: |
+        docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:18
+        # Check over TCP: during initialization the image runs a temporary server on a socket only.
+        until docker exec postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done
+        echo "PRAKTOMAT_TEST_POSTGRES=localhost:5432" >> "$GITHUB_ENV"
     - name: Run unified checks
       run: ./scripts/check --full

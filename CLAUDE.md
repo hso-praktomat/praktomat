@@ -71,6 +71,8 @@ otherwise `python3`; set `PYTHON` to override it. It defaults `LANGUAGE` to `en_
 `origin/master`; use `COMPARE_BRANCH` to override it. CI compares with the PR target branch.
 
 Test settings use `../test-data/` relative to the repository root; the directory must be writable.
+They use SQLite unless `PRAKTOMAT_TEST_POSTGRES=host:port` selects PostgreSQL, as in production
+(user and password `postgres`); one CI job runs the checks against PostgreSQL 18.
 The mod_wsgi tests need the virtualenv at `../env`, as in production; a symlink to `.venv` works.
 `utilities.TestSuite.TestSuiteRunner` initializes shared users, a task, a solution, and an
 attestation once per run; tests rely on transaction rollback and this shared data. CI installs
