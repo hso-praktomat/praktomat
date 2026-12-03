@@ -24,7 +24,7 @@ checkers run automated tests, and tutors grade the results. Python 3.10–3.14 a
 | `src/hbrs_tests/` | Additional tests; not an installed app. |
 | `src/sessionprofile/` | Disabled phpBB integration; its tests are not run. |
 | `src/templates/`, `media/` | Django templates and static assets. |
-| `docker-image/`, `wsgi/` | Student-code sandbox image and mod_wsgi entrypoint. |
+| `wsgi/` | mod_wsgi entrypoint. |
 | `ADR/` | Architecture decision records. |
 
 ### Key mechanics

@@ -210,7 +210,6 @@ Semester folder:
   |  |-media
   |  |-examples
   |  |-src
-  |  |-docker-image
   |  |-wsgi
   |-static
   |-debug-data
@@ -436,11 +435,7 @@ submissions from the system:
    encapsulated environment.
 
    For this to work you need to have a docker image named `safe-docker`
-   installed, which needs to have all required dependencies installed. A
-   suggested docker image is available in `docker-image`, so to get started simply run
-
-        sudo docker build -t safe-docker docker-image
-
+   installed, which needs to have all required dependencies installed.
    If your image is named differently, set the image name through the setting `DOCKER_IMAGE_NAME`.
 
 We recommend `USESAFEDOCKER`, as that is what we test in practice.
