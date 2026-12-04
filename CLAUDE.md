@@ -24,7 +24,7 @@ checkers run automated tests, and tutors grade the results. Python 3.10–3.14 a
 | `src/hbrs_tests/` | Additional tests; not an installed app. |
 | `src/sessionprofile/` | Disabled phpBB integration; its tests are not run. |
 | `src/templates/`, `media/` | Django templates and static assets. |
-| `docker-image/`, `wsgi/` | Student-code sandbox image and mod_wsgi entrypoint. |
+| `wsgi/` | mod_wsgi entrypoint. |
 | `ADR/` | Architecture decision records. |
 
 ### Key mechanics
@@ -66,17 +66,23 @@ source .venv/bin/activate
 ```
 
 Run commands from the repository root. `scripts/check` uses `.venv/bin/python` if available,
-otherwise `python3`; set `PYTHON` to override it. It defaults `LANGUAGE` to `en_US:en` and `CI`
-to `true`, and adds `src/` to `PYTHONPATH`. The `--full` diff-coverage comparison defaults to
+otherwise `python3`; set `PYTHON` to override it. It defaults `LANGUAGE` to `en_US:en` and adds
+`src/` to `PYTHONPATH`. The `--full` diff-coverage comparison defaults to
 `origin/master`; use `COMPARE_BRANCH` to override it. CI compares with the PR target branch.
 
 Test settings use `../test-data/` relative to the repository root; the directory must be writable.
+They use SQLite unless `PRAKTOMAT_TEST_POSTGRES=host:port` selects PostgreSQL, as in production
+(user and password `postgres`); one CI job runs the checks against PostgreSQL 18.
+`PRAKTOMAT_TEST_SANDBOX=docker` runs external programs in the safe-Docker sandbox (image
+`debian:13-slim`); the CI job `sandbox` runs the ScriptChecker tests (`-k test_script`) that way.
+The mod_wsgi tests need the virtualenv at `../env`, as in production; a symlink to `.venv` works.
 `utilities.TestSuite.TestSuiteRunner` initializes shared users, a task, a solution, and an
 attestation once per run; tests rely on transaction rollback and this shared data. CI installs
-the legacy toolchains and runs the same test selection as the script. Existing guards skip the
-safe-Docker memory-limit test when disabled and two C upload tests when `CI` is set. Do not remove,
-weaken, or skip tests merely to make a run pass; add CI dependencies or an appropriate explicit
-guard for new external-tool tests.
+the legacy toolchains and runs the same test selection as the script. Guards skip the
+safe-Docker memory-limit test outside the sandbox job, and the R, DejaGnu and CppUnit tests
+when the tool is missing (`skip_unless_installed`); CI sets `PRAKTOMAT_REQUIRE_TOOLCHAINS` so
+those fail there instead. Do not remove, weaken, or skip tests merely to make a run pass; add CI
+dependencies or an appropriate explicit guard for new external-tool tests.
 
 ## Quality requirements
 
@@ -86,7 +92,7 @@ guard for new external-tool tests.
 |---|---|
 | Tests | `scripts/check --full` passes on Python 3.10–3.14. |
 | Coverage | At least 80% total coverage with branch measurement, and 80% diff coverage. |
-| Django | System checks, migration drift, and template validation pass. |
+| Django | System checks, migration drift, and template validation pass; existing migrations are unchanged. |
 | Lint and formatting | Ruff checks pass; migrations are excluded from formatting. |
 | Types | Strict Pyright passes with `--warnings`, targeting Python 3.10. |
 | Dependencies | CI runs `pip-audit` as report-only; findings or audit failures do not block CI. |

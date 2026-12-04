@@ -27,6 +27,9 @@ select = [
 
 [tool.pyright]
 include = ["src", "documentation/ExampleChecker.py"]
+# Existing migrations must not be edited, so they cannot be made strict-clean. Setting
+# `exclude` replaces pyright's defaults, hence `**/__pycache__` and `**/.*`.
+exclude = ["src/*/migrations", "**/__pycache__", "**/.*"]
 extraPaths = ["src"]
 pythonVersion = "3.10"
 pythonPlatform = "Linux"

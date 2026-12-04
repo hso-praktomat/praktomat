@@ -44,8 +44,10 @@ class SystemLocaleTest(TestCase):
         os_lang = os.getenv("LANG")
         assert os_lang is not None, "OS environment variable LANG is not defined. It have to define UTF-8"
         self.assertNotEqual(os_lang, "", msg="OS environment variable LANG has no value.")
+        # glibc accepts both spellings of the codeset, e.g. "en_US.UTF-8" and "C.utf8".
         self.assertTrue(
-            "UTF-8" in os_lang.upper(), msg=f'OS environment variable LANG is not defining UTF-8: it is "{os_lang}" '
+            "UTF8" in os_lang.upper().replace("-", ""),
+            msg=f'OS environment variable LANG is not defining UTF-8: it is "{os_lang}" ',
         )
 
     def test_LANGUAGE_environmentvariable_is_not_None(self) -> None:

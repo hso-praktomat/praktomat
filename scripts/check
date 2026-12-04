@@ -29,15 +29,23 @@ if [ -z "${PYTHON:-}" ]; then
 fi
 
 export LANGUAGE="${LANGUAGE:-en_US:en}"
-export CI="${CI:-true}"
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 
 "$PYTHON" -m pyright --project . --warnings
-"$PYTHON" -m ruff check src
-"$PYTHON" -m ruff format --check src
+"$PYTHON" -m ruff check src documentation/ExampleChecker.py
+"$PYTHON" -m ruff format --check src documentation/ExampleChecker.py
 "$PYTHON" src/manage-test.py check
 "$PYTHON" src/manage-test.py makemigrations --check --dry-run
 "$PYTHON" src/manage-test.py validate_templates
+
+# Existing migrations must not be edited, deleted or renamed; compare with the branch point.
+changed_migrations="$(git diff --merge-base "${COMPARE_BRANCH:-origin/master}" \
+    --diff-filter=DMR --name-only -- 'src/*/migrations/*.py')"
+if [ -n "$changed_migrations" ]; then
+    echo "Existing migrations must not be changed:" >&2
+    echo "$changed_migrations" >&2
+    exit 1
+fi
 
 if [ "$full" -eq 1 ]; then
     "$PYTHON" -m coverage run \

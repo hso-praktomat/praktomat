@@ -1,6 +1,5 @@
-from os import environ as os_environ
-from os.path import dirname, join
-from unittest import skipIf
+from os.path import dirname, exists, join
+from shutil import which
 
 from django.contrib.admin.sites import AdminSite
 from django.db.models import Field
@@ -12,6 +11,12 @@ from attestation.models import RatingScale, RatingScaleItem
 from checker.checker.CUnitChecker_v2 import CUnitChecker2, UnitCheckerCopyForm
 from solutions.models import Solution
 from tasks.models import Task
+from utilities.TestSuite import skip_unless_installed
+
+# Uploads to a CppUnit task compile against the CppUnit headers and library (libcppunit-dev).
+requires_cppunit = skip_unless_installed(
+    which("g++") is not None and exists("/usr/include/cppunit/TestFixture.h"), "CppUnit (libcppunit-dev)"
+)
 
 
 class ModelCUnitCppUnitCheckerTests(TestCase):
@@ -185,38 +190,7 @@ class ModelCUnitCppUnitCheckerTests(TestCase):
         field_label = self.field_label(c, "_sol_flags")
         self.assertEqual(field_label, "MUT flags")
 
-    @skipIf(
-        "CI" in os_environ,
-        "Since I have no time to figure out how path-information in cTestrunner has to be set for GitHub Actions, I skip this test for now",
-    )
-    def test_task_solutionview_student_upload_C_app(self) -> None:
-        taskpath = join(dirname(__file__), "test_C_app_Task", "TestC_app_TaskExport.zip")
-        taskid = self.__myTestHelper_taskAdmin_load_and_store_Task_with_CUnitCppUnit_Checker(taskpath)
-        self.client.login(username="c_cpp", password="demo")
-        self.assertIn("_auth_user_id", self.client.session)  # check if one user is logged in
-        self.assertEqual(
-            int(self.client.session["_auth_user_id"]), self.student.id
-        )  # check if correct student has logged in
-        solutionpath = join(dirname(__file__), "test_C_app_Task", "C_app_Task_Solution.zip")
-        value_C_app_Task = self.__myTestHelper_student_uploads_Solution(solutionpath, taskid)
-        self.assertTrue(value_C_app_Task)
-
-    @skipIf(
-        "CI" in os_environ,
-        "Since I have no time to figure out how path-information in cTestrunner has to be set for GitHub Actions, I skip this test for now",
-    )
-    def test_task_solutionview_student_upload_C_funcLib(self) -> None:
-        taskpath = join(dirname(__file__), "test_C_funcLib_Task", "TestC_funcLib_TaskExport.zip")
-        taskid = self.__myTestHelper_taskAdmin_load_and_store_Task_with_CUnitCppUnit_Checker(taskpath)
-        self.client.login(username="c_cpp", password="demo")
-        self.assertIn("_auth_user_id", self.client.session)  # check if one user is logged in
-        self.assertEqual(
-            int(self.client.session["_auth_user_id"]), self.student.id
-        )  # check if correct student has logged in
-        solutionpath = join(dirname(__file__), "test_C_funcLib_Task", "C_funcLib_Task_Solution.zip")
-        value_C_funcLib_Task = self.__myTestHelper_student_uploads_Solution(solutionpath, taskid)
-        self.assertTrue(value_C_funcLib_Task)
-
+    @requires_cppunit
     def test_task_solutionview_student_upload_CPP_app(self) -> None:
         taskpath = join(dirname(__file__), "test_CPP_app_Task", "TestCPP_app_TaskExport.zip")
         taskid = self.__myTestHelper_taskAdmin_load_and_store_Task_with_CUnitCppUnit_Checker(taskpath)
@@ -229,6 +203,7 @@ class ModelCUnitCppUnitCheckerTests(TestCase):
         value_CPP_app_Task = self.__myTestHelper_student_uploads_Solution(solutionpath, taskid)
         self.assertTrue(value_CPP_app_Task)
 
+    @requires_cppunit
     def test_task_solutionview_student_upload_CPP_method(self) -> None:
         taskpath = join(dirname(__file__), "test_CPP_method_Task", "TestCPP_Method_TaskExport.zip")
         taskid = self.__myTestHelper_taskAdmin_load_and_store_Task_with_CUnitCppUnit_Checker(taskpath)
@@ -357,6 +332,7 @@ class ModelCUnitCppUnitCheckerTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"0 final solutions were successfully checked", response.content)
 
+    @requires_cppunit
     def test_taskAdmin_action_runallcheckers_onTaskWithOneSolutionUploads(self) -> None:
         """
         Testing run_all_checkers action

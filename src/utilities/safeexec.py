@@ -15,6 +15,9 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+# After `docker kill`, the docker client normally exits within a second.
+DOCKER_CLIENT_EXIT_TIMEOUT = 10
+
 
 # found at http://stackoverflow.com/questions/1230669/subprocess-deleting-child-processes-in-windows
 # should work for linux, too
@@ -132,11 +135,17 @@ def execute_arglist(
                 int_cmd = sudo_prefix + int_cmd
                 hup_cmd = sudo_prefix + hup_cmd
                 kill_cmd = sudo_prefix + kill_cmd
+            outputs: tuple[bytes, bytes | None] | None = None
             if container_name is not None:
                 docker_kill_cmd = ["sudo", "docker", "kill", container_name]
                 subprocess.call(docker_kill_cmd)
-            if container_name is None or process.poll() is None:
-                # Fall back to process cleanup if killing the container did not help.
+                try:
+                    # Keep reading while the client exits, so that a full pipe cannot block it.
+                    outputs = process.communicate(timeout=DOCKER_CLIENT_EXIT_TIMEOUT)
+                except subprocess.TimeoutExpired:
+                    logger.warning("Docker client still running after killing container %s", container_name)
+            if outputs is None:
+                # Fall back to process cleanup if there is no container or killing it did not help.
                 subprocess.call(term_cmd)
                 time.sleep(5)
                 subprocess.call(int_cmd)
@@ -149,7 +158,8 @@ def execute_arglist(
                     kill_proc_tree(pid=process.pid)
                     time.sleep(5)
                     process.kill()
-            [output, error] = process.communicate()
+                outputs = process.communicate()
+            [output, error] = outputs
 
         # These exit codes originate from the original safe-docker script.
         if container_name is not None and not timed_out and process.returncode in (255, 137):

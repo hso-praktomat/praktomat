@@ -5,6 +5,7 @@ import locale
 locale.setlocale(locale.LC_ALL, "en_US.UTF-8")
 
 
+import os  # noqa: E402  # Test settings initialize environment before imports.
 from os.path import dirname, join  # noqa: E402  # Test settings initialize environment before imports.
 
 PRAKTOMAT_PATH = dirname(dirname(dirname(__file__)))
@@ -26,12 +27,36 @@ UPLOAD_ROOT = join(dirname(PRAKTOMAT_PATH), "test-data/")
 
 SECRET_KEY = "not-so-secret"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": UPLOAD_ROOT + "/DjangoTestDatabase" + PRAKTOMAT_ID,
+
+def _databases() -> dict[str, dict[str, str]]:
+    """SQLite by default; PRAKTOMAT_TEST_POSTGRES="host:port" selects PostgreSQL, as in production."""
+    postgres = os.environ.get("PRAKTOMAT_TEST_POSTGRES")
+    if not postgres:
+        return {
+            "default": {
+                "ENGINE": "django.db.backends.sqlite3",
+                "NAME": UPLOAD_ROOT + "/DjangoTestDatabase" + PRAKTOMAT_ID,
+            }
+        }
+    host, _, port = postgres.partition(":")
+    return {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "HOST": host,
+            "PORT": port or "5432",
+            "NAME": "praktomat_test",
+            "USER": "postgres",
+            "PASSWORD": "postgres",
+        }
     }
-}
+
+
+DATABASES = _databases()
+
+# PRAKTOMAT_TEST_SANDBOX=docker runs external programs in the safe-Docker sandbox, as in production.
+# The ScriptChecker test scripts need only bash, perl and coreutils, which this image has.
+USESAFEDOCKER = os.environ.get("PRAKTOMAT_TEST_SANDBOX") == "docker"
+DOCKER_IMAGE_NAME = "debian:13-slim"
 
 DEBUG = False
 

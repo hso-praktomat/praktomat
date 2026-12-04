@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from io import BytesIO
 from os.path import dirname, join
 from tempfile import SpooledTemporaryFile
+from unittest import skipIf
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -10,6 +11,7 @@ from django.contrib.admin import AdminSite
 from django.core import serializers
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
+from django.db import connection
 from django.test import RequestFactory
 from django.urls import reverse
 
@@ -331,6 +333,11 @@ class TestStaffViews(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(self.task.all_checker_finished)
 
+    @skipIf(
+        connection.vendor == "postgresql",
+        "Parallel checking uses worker processes with their own connections; on PostgreSQL they cannot see "
+        "the uncommitted data of a TestCase, and closing the connection breaks the test's transaction.",
+    )
     def test_task_run_all_checker_parallel(self) -> None:
         with self.settings(NUMBER_OF_TASKS_TO_BE_CHECKED_IN_PARALLEL=4):
             self.test_task_run_all_checker()

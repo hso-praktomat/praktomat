@@ -3,5 +3,5 @@ pyright==1.1.414
 django-stubs==6.0.9
 types-Pygments==2.21.0.20260819
 diff-cover==9.2.0
-coverage
+coverage==7.16.2
 pip-audit==2.10.1

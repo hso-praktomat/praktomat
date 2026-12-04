@@ -1,7 +1,10 @@
 import logging
+import os
+import unittest
+from collections.abc import Callable
 from os.path import dirname, join
 from shutil import rmtree
-from typing import Any
+from typing import Any, TypeVar
 
 from django.conf import settings
 from django.db.backends.base.base import BaseDatabaseWrapper
@@ -57,6 +60,20 @@ class TestCase(DjangoTestCase):
         self.assertTrue(len(redirect_chain) > 0, msg="No redirection found")
         url = redirect_chain[-1][0]
         self.assertEqual(resolve(urlparse(url)[2])[0].__name__, view)
+
+
+_Test = TypeVar("_Test", bound=Callable[..., object])
+
+
+def skip_unless_installed(installed: bool, tool: str) -> Callable[[_Test], _Test]:
+    """Skip a legacy-toolchain test when its tool is not installed.
+
+    CI installs all toolchains and sets PRAKTOMAT_REQUIRE_TOOLCHAINS; there, a missing tool makes the
+    test fail instead of skipping it silently.
+    """
+    if installed or os.environ.get("PRAKTOMAT_REQUIRE_TOOLCHAINS"):
+        return lambda test: test
+    return unittest.skip(f"{tool} is not installed")
 
 
 from datetime import datetime, timedelta  # noqa: E402  # Test harness setup must precede project imports.
