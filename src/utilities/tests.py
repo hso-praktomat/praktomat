@@ -537,24 +537,58 @@ class TestExecutionOptions(SimpleTestCase):
                 process.kill.assert_called()
 
     @override_settings(USESAFEDOCKER=True)
+    @patch("utilities.safeexec.kill_proc_tree")
+    @patch("utilities.safeexec.time.sleep")
     @patch("utilities.safeexec.subprocess.call")
     @patch("utilities.safeexec.safe_docker_cleanup")
     @patch("utilities.safeexec.safe_docker", return_value=(["docker-command"], "container", []))
     @patch("utilities.safeexec.subprocess.Popen")
     def test_timeout_kills_selected_container_and_collects_output(
-        self, popen: Mock, docker: Mock, cleanup: Mock, call: Mock
+        self, popen: Mock, docker: Mock, cleanup: Mock, call: Mock, sleep: Mock, kill_tree: Mock
     ) -> None:
+        # Right after `docker kill`, the docker client is still running; it exits shortly after.
         process = popen.return_value
         process.communicate.side_effect = [
             subprocess.TimeoutExpired("program", 1),
             (b"timed out", None),
         ]
-        process.poll.return_value = -9
-        process.returncode = -9
+        process.poll.return_value = None
+        process.returncode = 137
         result = execute_arglist(["program"], "/work", timeout=1)
-        self.assertEqual(result, ("timed out", None, -9, True, False))
+        self.assertEqual(result, ("timed out", None, 137, True, False))
+        self.assertIsNotNone(process.communicate.call_args_list[1].kwargs.get("timeout"))
         call.assert_called_once_with(["sudo", "docker", "kill", "container"])
+        sleep.assert_not_called()
+        kill_tree.assert_not_called()
         cleanup.assert_called_once_with([])
+
+    @override_settings(USESAFEDOCKER=True)
+    @patch("utilities.safeexec.kill_proc_tree")
+    @patch("utilities.safeexec.time.sleep")
+    @patch("utilities.safeexec.subprocess.call")
+    @patch("utilities.safeexec.safe_docker_cleanup")
+    @patch("utilities.safeexec.safe_docker", return_value=(["docker-command"], "container", []))
+    @patch("utilities.safeexec.subprocess.Popen")
+    def test_timeout_falls_back_to_process_cleanup_when_the_docker_client_hangs(
+        self, popen: Mock, docker: Mock, cleanup: Mock, call: Mock, sleep: Mock, kill_tree: Mock
+    ) -> None:
+        process = popen.return_value
+        process.pid = 42
+        process.communicate.side_effect = [
+            subprocess.TimeoutExpired("program", 1),
+            subprocess.TimeoutExpired("program", 10),
+            (b"timed out", None),
+        ]
+        process.poll.return_value = None
+        process.returncode = -9
+        with self.assertLogs("utilities.safeexec", "WARNING"):
+            result = execute_arglist(["program"], "/work", timeout=1)
+        self.assertEqual(result, ("timed out", None, -9, True, False))
+        self.assertEqual(call.call_args_list[0].args[0], ["sudo", "docker", "kill", "container"])
+        self.assertEqual(call.call_args_list[1].args[0], ["pkill", "-TERM", "-s", "42"])
+        self.assertEqual(call.call_count, 5)
+        kill_tree.assert_called_with(pid=42)
+        process.kill.assert_called()
 
 
 @override_settings(
